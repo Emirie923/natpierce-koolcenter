@@ -1,1 +1,1 @@
-Trigger the initial v1.06 release build (retry).
+Rebuild v1.06 package with HND platform .valid file.
