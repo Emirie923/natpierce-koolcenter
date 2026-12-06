@@ -1,0 +1,66 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'release-trigger/**'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      core_version:
+        description: '皎月连核心版本（如 1.06；留空则使用 natpierce/CORE_VERSION）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Resolve version and tag
+        id: ver
+        run: |
+          INPUT_V="${{ github.event.inputs.core_version }}"
+          if [ "${{ github.event_name }}" = "push" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            V="${TAG#v}"
+          else
+            V="${INPUT_V:-$(cat natpierce/CORE_VERSION)}"
+            TAG="v$V"
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release $TAG (core v$V)"
+
+      - name: Fetch official core binary
+        run: python scripts/fetch_core.py --version "${{ steps.ver.outputs.version }}"
+
+      - name: Build offline package
+        run: python pack.py
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          V="${{ steps.ver.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" natpierce.tar.gz natpierce.tar.gz.md5 --clobber
+          else
+            gh release create "$TAG" natpierce.tar.gz natpierce.tar.gz.md5 \
+              --title "皎月连 KoolCenter 插件 Core v$V" \
+              --notes "内置皎月连官方 v$V ARM64 客户端。下载 natpierce.tar.gz，在 KoolCenter 软件中心通过“离线安装”上传即可。核心二进制 SHA256 已校验。"
+          fi

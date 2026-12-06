@@ -1,0 +1,20 @@
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+*~
+.vscode/
+.idea/
+
+# 离线安装包通过 GitHub Releases 发布，不入库
+*.tar.gz
+*.tar.gz.md5
+build_tmp/
+temp_*/
+
+*.log
+
+# 二进制由 scripts/fetch_core.py 从官方源按需下载
+natpierce/bin/natpierce
+__pycache__/
+*.pyc
