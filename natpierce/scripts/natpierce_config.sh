@@ -29,7 +29,7 @@ OPERATION=""
 WEB_SUBMIT=""
 for arg in "$@"; do
     case "$arg" in
-        start|stop|restart|status|save_config|clear_runtime_log|watchdog|check_port)
+        start|stop|restart|status|save_config|clear_runtime_log|watchdog|check_port|boot|quiet_stop)
             OPERATION="$arg"
             ;;
         web_submit)
@@ -243,6 +243,58 @@ check_watchdog() {
     fi
 }
 
+# ==================== 开机自启与静默停止 ====================
+
+boot_natpierce() {
+    local i=90
+    while [ $i -gt 0 ]; do
+        pidof skipd >/dev/null 2>&1 && break
+        i=$((i - 1))
+        sleep 1
+    done
+
+    eval $(dbus export natpierce_) 2>/dev/null || true
+    echo_date "🔁 [开机自启] autostart=${natpierce_autostart:-1} enable=${natpierce_enable:-0}" >> "$LOG_FILE"
+
+    [ "${natpierce_autostart:-1}" != "1" ] && {
+        echo_date "🔁 [开机自启] 自动启动已关闭，跳过" >> "$LOG_FILE"
+        return 0
+    }
+    [ "${natpierce_enable:-0}" != "1" ] && {
+        echo_date "🔁 [开机自启] 服务处于关闭状态，跳过" >> "$LOG_FILE"
+        return 0
+    }
+
+    # 重启后 cru 任务不会保留，先恢复看门狗
+    setup_watchdog
+
+    if pidof natpierce >/dev/null 2>&1; then
+        echo_date "🔁 [开机自启] 服务已在运行" >> "$LOG_FILE"
+        return 0
+    fi
+
+    start_natpierce
+
+    if ! pidof natpierce >/dev/null 2>&1; then
+        (
+            for delay in 10 30 60 120; do
+                sleep "$delay"
+                eval $(dbus export natpierce_) 2>/dev/null || true
+                [ "${natpierce_enable:-0}" != "1" ] && break
+                pidof natpierce >/dev/null 2>&1 && break
+                echo_date "🔁 [开机自启] ${delay}s 后重试启动..." >> "$LOG_FILE"
+                sh "$KSROOT/scripts/natpierce_config.sh" start >> "$LOG_FILE" 2>&1
+            done
+        ) >/dev/null 2>&1 &
+    fi
+}
+
+quiet_stop_natpierce() {
+    local WAS_ENABLED="$(dbus get natpierce_enable 2>/dev/null)"
+    stop_natpierce >/dev/null 2>&1
+    [ -n "$WAS_ENABLED" ] && dbus set natpierce_enable="$WAS_ENABLED"
+}
+
 # ==================== 请求路由 ====================
 
 if [ "$OPERATION" = "status" ]; then
@@ -257,6 +309,16 @@ fi
 
 if [ "$OPERATION" = "watchdog" ]; then
     check_watchdog
+    exit 0
+fi
+
+if [ "$OPERATION" = "boot" ]; then
+    boot_natpierce
+    exit 0
+fi
+
+if [ "$OPERATION" = "quiet_stop" ]; then
+    quiet_stop_natpierce
     exit 0
 fi
 
@@ -324,8 +386,14 @@ case "$OPERATION" in
     watchdog)
         check_watchdog
         ;;
+    boot)
+        boot_natpierce
+        ;;
+    quiet_stop)
+        quiet_stop_natpierce
+        ;;
     *)
-        echo "用法: $0 {start|stop|restart|status|watchdog|check_port|clear_runtime_log}"
+        echo "用法: $0 {start|stop|restart|status|watchdog|boot|quiet_stop|check_port|clear_runtime_log}"
         exit 1
         ;;
 esac

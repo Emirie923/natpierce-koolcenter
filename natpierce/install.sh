@@ -7,7 +7,7 @@
 # =======================================================
 
 MODULE="natpierce"
-PLUGIN_VERSION="1.0.0"
+PLUGIN_VERSION="1.1.0"
 CORE_VERSION="1.06"
 VERSION="$PLUGIN_VERSION"
 KS_DIR="/koolshare"
@@ -128,26 +128,17 @@ install_files() {
 setup_init() {
     echo_date "配置开机自启脚本..."
 
-    cat > $INIT_DIR/S99natpierce.sh <<-EOF
-#!/bin/sh
-source ${KS_DIR}/scripts/base.sh
+    # 清理旧版脚本：旧 N99 会在关机时把 enable 写成 0，导致重启后不再自动启动
+    rm -f $INIT_DIR/S99natpierce.sh $INIT_DIR/N99natpierce.sh $INIT_DIR/S98natpierce.sh >/dev/null 2>&1
 
-# 检查服务开关及开机自启开关
-if [ "\$(dbus get natpierce_enable)" = "1" ] && [ "\$(dbus get natpierce_autostart)" = "1" ]; then
-    if [ -f ${KS_DIR}/scripts/natpierce_config.sh ]; then
-        sh ${KS_DIR}/scripts/natpierce_config.sh start
-    fi
-fi
-EOF
-    chmod 755 $INIT_DIR/S99natpierce.sh
-
-    cat > $INIT_DIR/N99natpierce.sh <<-EOF
+    cat > $INIT_DIR/S98natpierce.sh <<-EOF
 #!/bin/sh
-if [ -f ${KS_DIR}/scripts/natpierce_config.sh ]; then
-    sh ${KS_DIR}/scripts/natpierce_config.sh stop
-fi
+mkdir -p /tmp/upload
+( nohup sh ${KS_DIR}/scripts/natpierce_config.sh boot >>/tmp/upload/natpierce_boot.log 2>&1 </dev/null ) &
+exit 0
 EOF
-    chmod 755 $INIT_DIR/N99natpierce.sh
+    chmod 755 $INIT_DIR/S98natpierce.sh
+    echo_date "✓ 开机自启已配置（重启后自动等待 dbus 并恢复看门狗）"
 }
 
 register_dbus() {
@@ -178,8 +169,8 @@ main() {
 
     # 停止旧服务（不删除配置，保证覆盖安装后账号仍可用）
     if [ -f "$SCRIPT_DIR/natpierce_config.sh" ]; then
-        echo_date "检测到已安装版本，正在停止旧服务..."
-        sh $SCRIPT_DIR/natpierce_config.sh stop >/dev/null 2>&1
+        echo_date "检测到已安装版本，正在停止旧服务（保留启用状态）..."
+        sh $SCRIPT_DIR/natpierce_config.sh quiet_stop >/dev/null 2>&1 || sh $SCRIPT_DIR/natpierce_config.sh stop >/dev/null 2>&1
     fi
     killall natpierce >/dev/null 2>&1
 
@@ -189,6 +180,9 @@ main() {
     install_files
     setup_init
     register_dbus
+
+    # 覆盖安装后按原有启用状态恢复服务，不必再手动点一次
+    ( nohup sh $SCRIPT_DIR/natpierce_config.sh boot >/dev/null 2>&1 </dev/null & ) >/dev/null 2>&1
 
     echo_date "======================================================="
     echo_date "🎉 皎月连插件安装完成！"

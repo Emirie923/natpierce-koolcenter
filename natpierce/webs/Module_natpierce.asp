@@ -76,7 +76,7 @@ function get_dbus_data() {
 }
 
 function conf2obj() {
-    var pVer = dbus["natpierce_plugin_version"] || "1.0.0";
+    var pVer = dbus["natpierce_plugin_version"] || "1.1.0";
     var cVer = dbus["natpierce_core_version"] || dbus["natpierce_version"] || "1.06";
     if (E("natpierce_plugin_ver")) E("natpierce_plugin_ver").innerHTML = "v" + pVer;
     if (E("natpierce_core_ver")) E("natpierce_core_ver").innerHTML = "(Core v" + cVer + ")";
@@ -325,7 +325,7 @@ function count_down_close() {
                                         <div>&nbsp;</div>
                                         <div class="formfonttitle">
                                             皎月连
-                                            <span id="natpierce_plugin_ver" style="font-size:13px; color:#00ffe4; font-weight:normal; margin-left:8px;">v1.0.0</span>
+                                            <span id="natpierce_plugin_ver" style="font-size:13px; color:#00ffe4; font-weight:normal; margin-left:8px;">v1.1.0</span>
                                             <span id="natpierce_core_ver" style="font-size:12px; color:#a0aeb5; font-weight:normal; margin-left:6px;">(Core v1.06)</span>
                                             <span style="font-size:12px; color:#62727b; font-weight:normal; margin-left:10px;">P2P 内网穿透 / 异地组网</span>
                                         </div>

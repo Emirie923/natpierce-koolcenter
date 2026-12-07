@@ -26,6 +26,7 @@ echo_date "🗑️ 正在删除插件文件..."
 rm -f ${KS_DIR}/bin/natpierce
 rm -f ${KS_DIR}/webs/Module_natpierce.asp
 rm -f ${KS_DIR}/res/icon-natpierce.png
+rm -f ${KS_DIR}/init.d/S98natpierce.sh
 rm -f ${KS_DIR}/init.d/S99natpierce.sh
 rm -f ${KS_DIR}/init.d/N99natpierce.sh
 rm -f ${KS_DIR}/scripts/natpierce_config.sh
